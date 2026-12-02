@@ -1231,25 +1231,29 @@ def check_file_change():
                     doc.last_modif = os.stat(doc.file_name).st_mtime
     root.after(1000, check_file_change)
 
-def _close(*args):
+def _close(doc_index=current_doc):
     global current_doc
     if not docs:
         return
-    if (docs[current_doc].editor.zone.get(1.0, '{}-1c'.format(END)) !=
-            docs[current_doc].text):
+    if (docs[doc_index].editor.zone.get(1.0, '{}-1c'.format(END)) !=
+            docs[doc_index].text):
         flag = tkinter.messagebox.askquestion("File modified",
             "File {} changed. Save it ?".format(docs[current_doc].file_name))
         if flag != 'no' and not save():
             return
-    docs[current_doc].editor.frame.pack_forget()
-    del docs[current_doc]
+    if doc_index == current_doc:
+        docs[doc_index].editor.frame.pack_forget()
+    del docs[doc_index]
     file_browser.update()
     if docs:
-        current_doc = len(docs) - 1
-        docs[current_doc].editor.frame.pack()
-        root.title('TedPy - {}'.format(docs[current_doc].file_name))
-        file_browser.select(docs[-1])
-        docs[current_doc].editor.zone.focus()
+        if doc_index == current_doc:
+            current_doc = len(docs) - 1
+            docs[current_doc].editor.frame.pack()
+            root.title('TedPy - {}'.format(docs[current_doc].file_name))
+            docs[current_doc].editor.zone.focus()
+        elif current_doc > doc_index:
+            current_doc -= 1
+        file_browser.select(docs[current_doc])
     else:
         current_doc = None
         if hasattr(root, "search"):
@@ -1267,11 +1271,12 @@ def close_dialog(event):
     if not line_num in file_browser.doc_at_line:
         return
     doc_index = docs.index(file_browser.doc_at_line[line_num])
-    current_doc = doc_index
+    #current_doc = doc_index
     new_doc = docs[doc_index]
     file_browser.select(new_doc)
     close_menu = Menu(root, tearoff=0, relief=FLAT, background='#ddd')
-    close_menu.add_command(label=_('close'), command=_close)
+    close_menu.add_command(label=_('close'),
+        command=lambda : _close(doc_index))
     close_menu.post(event.x_root, event.y_root - 10)
 
 def close_window(*args):
@@ -1792,7 +1797,7 @@ class FileBrowser(tkinter.Text):
     # disappears when a text is selected in editor
 
     def update(self):
-        lines = [(os.path.basename(doc.file_name),doc) for doc in docs ]
+        lines = [(os.path.basename(doc.file_name), doc) for doc in docs ]
         lines.sort(key=lambda x: x[0].lower())
         self.doc_line = dict((line[1], i + 1)
             for (i,line) in enumerate(lines))
