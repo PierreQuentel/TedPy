@@ -1233,7 +1233,7 @@ def check_file_change():
 
 def _close(doc_index=current_doc):
     global current_doc
-    if not docs:
+    if not docs or doc_index is None:
         return
     if (docs[doc_index].editor.zone.get(1.0, '{}-1c'.format(END)) !=
             docs[doc_index].text):
