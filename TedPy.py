@@ -1266,28 +1266,6 @@ def close_at(index):
     current_doc = index
     _close()
     current_doc = save_current
-    return
-    if (docs[index].editor.zone.get(1.0, '{}-1c'.format(END)) !=
-            docs[index].text):
-        flag = tkinter.messagebox.askquestion("File modified",
-            "File {} changed. Save it ?".format(docs[index].file_name))
-        if flag != 'no' and not save():
-            return
-    docs[current_doc].editor.frame.pack_forget()
-    del docs[current_doc]
-    file_browser.update()
-    if docs:
-        current_doc = len(docs) - 1
-        docs[current_doc].editor.frame.pack()
-        root.title('TedPy - {}'.format(docs[current_doc].file_name))
-        file_browser.select(docs[-1])
-        docs[current_doc].editor.zone.focus()
-    else:
-        current_doc = None
-        if hasattr(root, "search"):
-            root.search.destroy()
-            delattr(root, "search")
-        root.title('TedPy')
 
 close_menu = None
 
