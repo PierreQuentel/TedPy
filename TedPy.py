@@ -334,6 +334,7 @@ class Editor(Frame):
         global close_menu
         self.zone.tag_remove('selection', 1.0, END)
         self.zone.tag_remove('found', 1.0, END)
+        file_browser.tag_remove('selected_for_close', 1.0, END)
         self.mark_brace(CURRENT)
         # if there is a menu with all functions and classes, unpost it
         self.remove_functions_browser()
@@ -1277,13 +1278,25 @@ def close_dialog(event):
     if not line_num in file_browser.doc_at_line:
         return
     doc_index = docs.index(file_browser.doc_at_line[line_num])
-    current_doc = doc_index
-    new_doc = docs[doc_index]
-    file_browser.select(new_doc)
+    if doc_index == current_doc:
+        command = _close
+    else:
+        new_doc = docs[doc_index]
+        file_browser.select_for_close(new_doc)
+        command=lambda:close_from_right_click(doc_index)
     close_menu = Menu(root, tearoff=0, relief=FLAT, background='#ddd')
-    close_menu.add_command(label=_('close'), 
-        command=lambda:close_at(doc_index))
-    close_menu.post(event.x_root, event.y_root - 10)
+    close_menu.add_command(label=_('close'), command=command)
+    close_menu.post(event.x_root + 10, event.y_root - 20)
+
+def close_from_right_click(doc_index):
+    global current_doc
+    doc = docs[current_doc]
+    # remove selected file
+    del docs[doc_index]
+    file_browser.update()
+    # reset current_doc
+    current_doc = docs.index(doc)
+    file_browser.select(docs[current_doc])
 
 def close_window(*args):
     while docs:
@@ -1670,6 +1683,7 @@ def set_linefeed(txt):
 def switch(event):
     if not docs:
         return
+    file_browser.tag_remove('selected_for_close', 1.0, END)
     line_num = int(event.widget.index(CURRENT).split('.')[0]) - 1
     if not line_num in file_browser.doc_at_line:
         return
@@ -1717,7 +1731,7 @@ syntax_highlight = BooleanVar(root)
 syntax_highlight.set(True)
 syntax_highlight.trace_add('write', update_highlight)
 
-menubar=Menu(root)
+menubar = Menu(root)
 
 menuModule=Menu(menubar, tearoff=0)
 menu_new = Menu(menuModule, tearoff=0)
@@ -1803,10 +1817,10 @@ class FileBrowser(tkinter.Text):
     # disappears when a text is selected in editor
 
     def update(self):
-        lines = [(os.path.basename(doc.file_name),doc) for doc in docs ]
+        lines = [(os.path.basename(doc.file_name), doc) for doc in docs ]
         lines.sort(key=lambda x: x[0].lower())
         self.doc_line = dict((line[1], i + 1)
-            for (i,line) in enumerate(lines))
+            for (i, line) in enumerate(lines))
         self.doc_at_line = dict((i, line[1])
             for (i, line) in enumerate(lines))
         self['state'] = NORMAL
@@ -1823,6 +1837,12 @@ class FileBrowser(tkinter.Text):
         self.tag_remove('selected', 1.0, END)
         line = self.doc_line[doc]
         self.tag_add('selected', '{}.0'.format(line),
+            '{}.0lineend'.format(line))
+
+    def select_for_close(self, doc):
+        self.tag_remove('selected_for_close', 1.0, END)
+        line = self.doc_line[doc]
+        self.tag_add('selected_for_close', '{}.0'.format(line),
             '{}.0lineend'.format(line))
 
     def delete(self,doc):
@@ -1859,6 +1879,8 @@ file_browser = FileBrowser(root, font=font, height=38, padx=3, pady=3,
     borderwidth=6, relief=GROOVE, cursor='arrow', state=DISABLED,
     foreground=fg, bg=bg)
 file_browser.tag_config('selected', foreground=bg, background=fg)
+file_browser.tag_config('selected_for_close', foreground=bg,
+    background='lawn green')
 file_browser.pack(side=LEFT, anchor=NW, expand=YES, fill=Y)
 file_browser.bind('<ButtonRelease-1>', switch)
 file_browser.bind('<Button-3>', close_dialog)
