@@ -1496,35 +1496,28 @@ def run(*args):
         interp = interp[:-5] + interp[-4:]
     if ' ' in interp:
         interp = '"{}"'.format(interp)
-    this_dir = os.path.dirname(__file__)
-    script_dir = os.path.dirname(docs[current_doc].file_name)
-    save_sys_path = sys.path[:]
     if file_ext == ".py":
         fname = docs[current_doc].file_name
     else:
         temp_name = 'temp_TedPy.py'
+        script_dir = os.path.dirname(docs[current_doc].file_name)
         fname = os.path.join(script_dir, temp_name)
         with open(fname, "w", encoding="utf-8") as out:
             out.write(editor.zone.get(begin, end))
     if sys.platform == 'win32':
-        # use START in file directory
-        with open(os.path.join(this_dir, "run.bat"), "w",
-                encoding="utf-8") as out:
-            out.write(f"@echo off\n%1%\ncd %2%\n{interp} %3%\npause")
+        fname = os.path.abspath(fname)
+        batch = os.path.abspath(os.path.join(this_dir, "run.bat"))
+        with open(batch, "w", encoding="utf-8") as out:
+            out.write(f"@echo off\n{interp} %1\npause")
             if file_ext != '.py':
-                out.write('\ndel %3%')
+                out.write('\ndel %1')
             out.write('\nexit')
-        save_dir = os.getcwd()
-        drive = os.path.splitdrive(script_dir)[0]
-        os.chdir(drive)
-        dname = script_dir.replace('/', '\\')
-        os.chdir(script_dir)
-        cmd = r'start {} {} "{}" "{}"'.format(os.path.join(this_dir, "run.bat"),
-            drive, dname, fname)
+        # Give the new console its own working directory, including the drive.
+        # cmd /S /C strips the outer pair of quotes.
+        cmd = 'cmd.exe /d /s /c ""{}" "{}""'.format(batch, fname)
         try:
-            os.system(cmd)
-            os.chdir(save_dir)
-            sys.path = save_sys_path
+            subprocess.Popen(cmd, cwd=os.path.dirname(fname),
+                creationflags=subprocess.CREATE_NEW_CONSOLE)
         except Exception as exc:
             print('exception', exc)
             import traceback
